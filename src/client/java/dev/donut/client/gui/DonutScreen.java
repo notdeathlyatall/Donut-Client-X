@@ -81,7 +81,14 @@ public final class DonutScreen extends Screen {
     private final ConfigProfilesPanel profiles;
     private final ClickGuiParticles particles = new ClickGuiParticles();
     private final List<Hit> hits = new ArrayList<>();
-    private final Map<String, Double> animations = new HashMap<>();
+    private final Map<String, double[]> animations = new HashMap<>();
+    // Numeric slots keep the per-frame hover/toggle animations free of key strings
+    // and boxed doubles. Ranges are disjoint and sized for every module index.
+    private static final int NAV_ANIM = 0, CATEGORY_ANIM = 16, TILE_ANIM = 64, TILE_TOGGLE_ANIM = 128;
+    private static final int ANIMATION_SLOTS = 256;
+    private final double[] slotAnimations = new double[ANIMATION_SLOTS];
+    private final boolean[] slotStarted = new boolean[ANIMATION_SLOTS];
+    private final int[] visibleModules = new int[ModuleKeybinds.MODULE_LIMIT + 1];
     private double screenProgress, contentProgress, modalProgress;
     private boolean closing;
     private InputConstants.Key openingKey;
@@ -293,7 +300,7 @@ public final class DonutScreen extends Screen {
         int navW = Math.max(96, s(96)), navX = W - 24 - navW * labels.length - 34;
         for (int i = 0; i < labels.length; i++) {
             int x = 12 + navX + i * navW, target = destinations[i];
-            double h = animate("topNav" + i, current == i || inside(x, 17, navW - 4, 42) ? 1 : 0);
+            double h = animate(NAV_ANIM + i, current == i || inside(x, 17, navW - 4, 42) ? 1 : 0);
             round(g, x, 17, navW - 4, 42, 9, alpha(LIME, h * .09));
             text(g, font, labels[i], x + (navW - 4 - WorkspacePaint.width(font, labels[i])) / 2, 30,
                     current == i ? TEXT : MUTED);
@@ -346,7 +353,7 @@ public final class DonutScreen extends Screen {
 
     private void category(GuiGraphics g, String label, int y, int target) {
         boolean chosen = tab == target;
-        double hover = animate("category" + target, chosen || inside(18, y, railW - 12, 38) ? 1 : 0);
+        double hover = animate(CATEGORY_ANIM + target, chosen || inside(18, y, railW - 12, 38) ? 1 : 0);
         round(g, 18, y, railW - 12, 38, 8, alpha(LIME, hover * .08));
         if (chosen) round(g, 18, y + 10, 3, 18, 2, LIME);
         int tint = chosen ? alpha(config.accentColor, 1) : 0xFF7A848C;
@@ -423,21 +430,24 @@ public final class DonutScreen extends Screen {
     }
 
     private void drawOverview(GuiGraphics g) {
+        // Filter once per frame; the tile loop and the count now share the result
+        // instead of re-evaluating search, category and enabled state per module.
         int count = 0;
-        for (int index = ModuleKeybinds.FIRST_MODULE; index < ModuleKeybinds.MODULE_LIMIT; index++) if (matches(index)) count++;
+        for (int index = ModuleKeybinds.FIRST_MODULE; index < ModuleKeybinds.MODULE_LIMIT; index++) {
+            if (matches(index)) visibleModules[count++] = index;
+        }
         contentHeight = ((count + columns - 1) / columns) * 92 + 10;
         clampScroll();
         beginContent(g);
-        int ordinal = 0, tileW = (bodyW - 8 - 12 * (columns - 1)) / columns;
-        for (int index = ModuleKeybinds.FIRST_MODULE; index < ModuleKeybinds.MODULE_LIMIT; index++) {
-            if (!matches(index)) continue;
+        int tileW = (bodyW - 8 - 12 * (columns - 1)) / columns;
+        for (int ordinal = 0; ordinal < count; ordinal++) {
+            int index = visibleModules[ordinal];
             double phase = easeOut(Math.clamp((easeOut(contentProgress) - Math.min(ordinal, 8) * .025) / .8, 0, 1));
             int x = CX + ordinal % columns * (tileW + 12);
             int y = TOP + ordinal / columns * 92 - (int) scroll + (int) ((1 - phase) * 12);
             double opacity = pushOpacity(phase);
             try { moduleTile(g, index, x, y, tileW); }
             finally { popOpacity(opacity); }
-            ordinal++;
         }
         if (count == 0) {
             text(g, font, "No modules found", bodyX + 14, TOP + 26, CONTROL_TEXT);
@@ -450,18 +460,19 @@ public final class DonutScreen extends Screen {
     private void moduleTile(GuiGraphics g, int index, int x, int y, int w) {
         boolean hovered = colorEditor == null && inside(x, y, w, 78) && mouseY >= TOP && mouseY < BOTTOM;
         if (hovered) hoveredModule = index;
-        double hover = animate("tile" + index, hovered || selectedModule == index ? 1 : 0);
+        boolean isEnabled = enabled(index);
+        double hover = animate(TILE_ANIM + index, hovered || selectedModule == index ? 1 : 0);
         surface(g, x, y, w, 78, corner(11), alpha(config.clickGuiStyle.cardsColor, config.clickGuiStyle.cardsOpacity), 0.86f);
         round(g, x, y, w, 78, corner(11), alpha(LIME, hover * .055));
         outline(g, x, y, w, 78, corner(11), selectedModule == index ? LIME : chromeBorder());
-        if (enabled(index)) round(g, x + 1, y + 16, 2, 46, 2, LIME);
+        if (isEnabled) round(g, x + 1, y + 16, 2, 46, 2, LIME);
         text(g, font, ellipsize(name(index), w - 70), x + 14, y + 16, TEXT);
-        text(g, font, index == 3 ? "ACTION" : enabled(index) ? "ACTIVE" : "INACTIVE", x + 14, y + 46,
-                enabled(index) ? SAGE : DIM);
+        text(g, font, index == 3 ? "ACTION" : isEnabled ? "ACTIVE" : "INACTIVE", x + 14, y + 46,
+                isEnabled ? SAGE : DIM);
         hit("module" + index, x, y, w - 48, 78, () -> selectModule(index), () -> selectModule(index));
         if (index == 3) text(g, font, "+", x + w - 27, y + 29, LIME);
         else {
-            double on = animate("tileEnabled" + index, enabled(index) ? 1 : 0);
+            double on = animate(TILE_TOGGLE_ANIM + index, isEnabled ? 1 : 0);
             round(g, x + w - 39, y + 25, 30, 17, 9, on > .5 ? SAGE : 0xFF594535);
             round(g, x + w - 36.5f + (float) on * 13, y + 28, 11, 11, 5.5f, TEXT);
         }
@@ -1323,7 +1334,7 @@ public final class DonutScreen extends Screen {
         settingToggle(g, "invisibilityAlerts", "Invisible nearby alerts", 0, () -> value.invisibilityAlerts, () -> value.invisibilityAlerts = !value.invisibilityAlerts);
         slider(g, "nearbyRange", "Nearby range", 0, () -> value.nearbyRange, next -> value.nearbyRange = (int) next, 8, 256, 1, " blocks");
         settingToggle(g, "completionChecks", "Check /msg completions", 0, () -> value.completionChecks, () -> value.completionChecks = !value.completionChecks);
-        help(g, "Sends completion requests only. Repeated tab discrepancies suggest possible hidden presence. Suggestions can be filtered or stale.");
+        help(g, "On: sends one \"/msg \" tab-completion request to this server every " + value.completionIntervalSeconds + "s. Only that command prefix and a request ID are sent - never names, chat or account data. Server operators can see the requests. Session only: re-enable after each restart.");
         if (value.completionChecks) {
             slider(g, "completionIntervalSeconds", "Check interval", 0, () -> value.completionIntervalSeconds, next -> value.completionIntervalSeconds = (int) next, 6, 120, 1, "s");
             slider(g, "requiredSamples", "Matching samples", 0, () -> value.requiredSamples, next -> value.requiredSamples = (int) next, 2, 10, 1, "");
@@ -1586,8 +1597,16 @@ public final class DonutScreen extends Screen {
 
     private String ellipsize(String value, int maxWidth) {
         if (WorkspacePaint.width(font, value) <= maxWidth) return value;
-        while (!value.isEmpty() && WorkspacePaint.width(font, value + "...") > maxWidth) value = removeLastCharacter(value);
-        return value + "...";
+        // Text width only grows with each glyph, so the longest fitting prefix can be
+        // found by bisection instead of rebuilding every prefix and measuring it.
+        int low = 0, high = value.codePointCount(0, value.length());
+        while (low < high) {
+            int middle = (low + high + 1) >>> 1;
+            String candidate = value.substring(0, value.offsetByCodePoints(0, middle)) + "...";
+            if (WorkspacePaint.width(font, candidate) <= maxWidth) low = middle;
+            else high = middle - 1;
+        }
+        return value.substring(0, value.offsetByCodePoints(0, low)) + "...";
     }
 
     private void controlHint(GuiGraphics g, String label, String keys, int ignored) {
@@ -1861,9 +1880,25 @@ public final class DonutScreen extends Screen {
 
     private static double smooth(double value) { return value * value * (3 - 2 * value); }
 
+    private double animate(int slot, double target) {
+        int index = Math.floorMod(slot, ANIMATION_SLOTS);
+        // The first sighting starts at the target, exactly like the id-keyed path,
+        // instead of animating in from zero when the control first appears.
+        if (!slotStarted[index]) {
+            slotStarted[index] = true;
+            slotAnimations[index] = target;
+            return target;
+        }
+        double result = ease(slotAnimations[index], target, 16);
+        slotAnimations[index] = result;
+        return result;
+    }
+
     private double animate(String id, double target) {
-        double result = ease(animations.getOrDefault(id, target), target, 16);
-        animations.put(id, result);
+        double[] held = animations.get(id);
+        double result = ease(held == null ? target : held[0], target, 16);
+        if (held == null) animations.put(id, new double[] {result});
+        else held[0] = result;
         return result;
     }
 

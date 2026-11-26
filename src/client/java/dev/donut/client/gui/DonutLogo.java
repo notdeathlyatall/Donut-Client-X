@@ -3,7 +3,7 @@ package dev.donut.client.gui;
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import java.util.ArrayList;
-import java.util.Comparator;
+import java.util.Arrays;
 import java.util.List;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.navigation.ScreenRectangle;
@@ -32,28 +32,10 @@ final class DonutLogo {
         double angle = t * .7 - .38;
         Rotation rotation = new Rotation(angle, .38, .13 * Math.sin(angle * .7));
         List<Face> model = size >= 45 ? LARGE : SMALL;
-        List<Projected> faces = new ArrayList<>(model.size());
-        for (Face face : model) {
-            float[] xy = new float[8];
-            int[] colors = new int[4];
-            float depth = 0;
-            for (int i = 0; i < 4; i++) {
-                Vertex vertex = face.vertices[i];
-                Vec point = rotation.apply(vertex.point);
-                Vec normal = rotation.apply(vertex.normal);
-                float perspective = 4f / (4 - point.z);
-                xy[i * 2] = x + size * (.5f + point.x * .46f * perspective);
-                xy[i * 2 + 1] = y + size * (.47f - point.y * .46f * perspective);
-                colors[i] = shade(vertex.color, normal, vertex.glaze);
-                depth += point.z;
-            }
-            faces.add(new Projected(xy, colors, depth));
-        }
-        faces.sort(Comparator.comparingDouble(Projected::depth));
         // A soft contact shadow keeps the character visually anchored in the header.
         UiPaint.round(g, x + size * .2f, y + size * .89f, size * .6f, size * .06f,
                 size * .03f, UiPaint.alpha(0, .15));
-        g.guiRenderState.submitGuiElement(new Mesh(g, x, y, size, faces));
+        g.guiRenderState.submitGuiElement(new Mesh(g, x, y, size, model, rotation));
     }
 
     private static int shade(int color, Vec n, boolean glaze) {
@@ -129,7 +111,6 @@ final class DonutLogo {
     private static double fraction(double v) { return v - Math.floor(v); }
     private record Vertex(Vec point, Vec normal, int color, boolean glaze) { }
     private record Face(Vertex[] vertices) { }
-    private record Projected(float[] xy, int[] colors, float depth) { }
     private record Vec(float x, float y, float z) {
         Vec add(Vec b) { return new Vec(x + b.x, y + b.y, z + b.z); }
         Vec mul(float s) { return new Vec(x * s, y * s, z * s); }
@@ -150,23 +131,62 @@ final class DonutLogo {
         }
     }
 
+    /**
+     * Projects the model into vertex arrays sized for it once, then paints back to
+     * front. Depth and face index share one primitive sort key, so the per-frame
+     * projection allocates three arrays instead of one object per face.
+     */
     private static final class Mesh implements GuiElementRenderState {
         private final Matrix3x2fc pose;
         private final ScreenRectangle scissor, bounds;
-        private final List<Projected> faces;
-        Mesh(GuiGraphics g, float x, float y, float size, List<Projected> faces) {
+        private final float[] xy;
+        private final int[] colors;
+        private final long[] order;
+
+        private Mesh(GuiGraphics g, float x, float y, float size, List<Face> model, Rotation rotation) {
             pose = new Matrix3x2f(g.pose());
             scissor = g.scissorStack.peek();
+            int count = model.size();
+            xy = new float[count * 8];
+            colors = new int[count * 4];
+            order = new long[count];
+            for (int f = 0; f < count; f++) {
+                Face face = model.get(f);
+                float depth = 0;
+                for (int i = 0; i < 4; i++) {
+                    Vertex vertex = face.vertices[i];
+                    Vec point = rotation.apply(vertex.point);
+                    Vec normal = rotation.apply(vertex.normal);
+                    float perspective = 4f / (4 - point.z);
+                    xy[f * 8 + i * 2] = x + size * (.5f + point.x * .46f * perspective);
+                    xy[f * 8 + i * 2 + 1] = y + size * (.47f - point.y * .46f * perspective);
+                    colors[f * 4 + i] = shade(vertex.color, normal, vertex.glaze);
+                    depth += point.z;
+                }
+                order[f] = ((long) sortable(depth) << 32) | f;
+            }
+            Arrays.sort(order);
             ScreenRectangle rectangle = new ScreenRectangle((int) Math.floor(x), (int) Math.floor(y),
                     (int) Math.ceil(size), (int) Math.ceil(size)).transformMaxBounds(pose);
             bounds = scissor == null ? rectangle : scissor.intersection(rectangle);
-            this.faces = faces;
         }
+
+        /** Order-preserving float encoding, so an unsigned sort still reads back to front. */
+        private static int sortable(float depth) {
+            int bits = Float.floatToIntBits(depth);
+            return bits ^ ((bits >> 31) & 0x7fffffff);
+        }
+
         @Override public void buildVertices(VertexConsumer consumer) {
-            for (Projected face : faces) for (int i = 0; i < 4; i++) {
-                consumer.addVertexWith2DPose(pose, face.xy[i * 2], face.xy[i * 2 + 1]).setColor(face.colors[i]);
+            for (long key : order) {
+                int face = (int) key;
+                for (int i = 0; i < 4; i++) {
+                    consumer.addVertexWith2DPose(pose, xy[face * 8 + i * 2], xy[face * 8 + i * 2 + 1])
+                            .setColor(colors[face * 4 + i]);
+                }
             }
         }
+
         @Override public RenderPipeline pipeline() { return PIPELINE; }
         @Override public TextureSetup textureSetup() { return TextureSetup.noTexture(); }
         @Override public ScreenRectangle scissorArea() { return scissor; }

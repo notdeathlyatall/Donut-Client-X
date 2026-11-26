@@ -20,20 +20,28 @@ final class SpectreMascotCanvas implements SpectreMascotRig.Canvas, GuiElementRe
     private final Matrix3x2fc pose;
     private final ScreenRectangle scissor;
     private final float x, y, scale, alpha;
-    private float[] positions = new float[8192];
-    private int[] colors = new int[4096];
+    private float[] positions;
+    private int[] colors;
     private int size;
     private float minX = Float.POSITIVE_INFINITY, minY = Float.POSITIVE_INFINITY;
     private float maxX = Float.NEGATIVE_INFINITY, maxY = Float.NEGATIVE_INFINITY;
     private ScreenRectangle bounds;
 
     SpectreMascotCanvas(GuiGraphics g, float x, float y, float scale, float alpha) {
+        this(g, x, y, scale, alpha, 4096);
+    }
+
+    /** Pre-sizes the mesh for callers, such as single fillets, that draw a few triangles. */
+    SpectreMascotCanvas(GuiGraphics g, float x, float y, float scale, float alpha, int capacity) {
         pose = new Matrix3x2f(g.pose());
         scissor = g.scissorStack.peek();
         this.x = x;
         this.y = y;
         this.scale = scale;
         this.alpha = Math.clamp(alpha, 0, 1);
+        int vertices = Math.clamp(capacity, 16, 1 << 16);
+        positions = new float[vertices * 2];
+        colors = new int[vertices];
     }
 
     @Override

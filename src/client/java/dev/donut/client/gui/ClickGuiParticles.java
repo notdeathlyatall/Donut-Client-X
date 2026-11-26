@@ -4,12 +4,13 @@ import net.minecraft.client.gui.GuiGraphics;
 
 import static dev.donut.client.gui.UiPaint.alpha;
 import static dev.donut.client.gui.UiPaint.blend;
-import static dev.donut.client.gui.UiPaint.round;
 
 /** A small, fixed field of dust motes outside the click GUI's reading area. */
 final class ClickGuiParticles {
     private static final int COUNT = 24;
     private static final double TAU = Math.PI * 2;
+    // Two four-pixel discs per mote; one mesh keeps the whole field to a single submission.
+    private static final int VERTICES_PER_MOTE = 640;
     private final float[] along = new float[COUNT];
     private final float[] depth = new float[COUNT];
     private final float[] size = new float[COUNT];
@@ -40,6 +41,7 @@ final class ClickGuiParticles {
         int tint = blend(0xE9E1C5, accent, .22);
         float rightMargin = Math.max(0, viewportWidth - panelX - panelW);
         float bottomMargin = Math.max(0, viewportHeight - panelY - panelH);
+        SmoothGeometry.Mesh mesh = SmoothGeometry.batch(g, COUNT * VERTICES_PER_MOTE);
         for (int i = 0; i < COUNT; i++) {
             double angle = phase[i] + seconds * speed[i];
             float drift = (float) Math.sin(angle) * 5;
@@ -57,10 +59,11 @@ final class ClickGuiParticles {
                     && y > panelY - 8 && y < panelY + panelH + 8)) continue;
             double opacity = entrance * (.09 + .035 * Math.sin(angle * .61));
             float diameter = size[i];
-            round(g, x - 2, y - 2, 4, 4, 2, alpha(tint, opacity * .15));
-            round(g, x - diameter / 2, y - diameter / 2,
+            SmoothGeometry.roundInto(mesh, x - 2, y - 2, 4, 4, 2, alpha(tint, opacity * .15));
+            SmoothGeometry.roundInto(mesh, x - diameter / 2, y - diameter / 2,
                     diameter, diameter, diameter / 2, alpha(tint, opacity));
         }
+        SmoothGeometry.submit(g, mesh);
     }
 
     private static float sample(int index, int channel) {

@@ -21,14 +21,24 @@ import java.util.Arrays;
 final class SmoothGeometry {
     private SmoothGeometry() { }
 
+    /** One mesh that several shapes can share, so a field of dots costs one submission. */
+    static Mesh batch(GuiGraphics g, int estimatedVertices) {
+        return new Mesh(g, pixel(g), estimatedVertices);
+    }
+
+    static void submit(GuiGraphics g, Mesh mesh) {
+        mesh.submit(g);
+    }
+
     /** Individual corner flags for the connected Spectre HUD rows. */
     static void corners(GuiGraphics g, float x, float y, float w, float h, float radius, int flags, int color) {
         if (w <= 0 || h <= 0 || (color >>> 24) == 0) return;
-        Mesh mesh = new Mesh(g);
+        float pixel = pixel(g);
         float r = Math.clamp(radius, 0, Math.min(w, h) / 2);
-        int segments = segments(r, mesh.pixel);
-        float[] inner = cornerPath(x, y, w, h, r, flags, mesh.pixel / 2, segments);
-        float[] outer = cornerPath(x, y, w, h, r, flags, -mesh.pixel / 2, segments);
+        int segments = segments(r, pixel);
+        Mesh mesh = new Mesh(g, pixel, 2 * 4 * 4 * (segments + 1));
+        float[] inner = cornerPath(x, y, w, h, r, flags, pixel / 2, segments);
+        float[] outer = cornerPath(x, y, w, h, r, flags, -pixel / 2, segments);
         mesh.fill(inner, x + w / 2, y + h / 2, color);
         mesh.band(inner, color, outer, color & 0xFFFFFF);
         mesh.submit(g);
@@ -56,7 +66,22 @@ final class SmoothGeometry {
     static void rounded(GuiGraphics g, float x, float y, float w, float h, float radius,
                         float stroke, int color) {
         if (w <= 0 || h <= 0 || (color >>> 24) == 0) return;
-        Mesh mesh = new Mesh(g);
+        float pixel = pixel(g);
+        float r = Math.clamp(radius, 0, Math.min(w, h) / 2);
+        boolean filled = stroke <= 0 || stroke * 2 >= Math.min(w, h);
+        Mesh mesh = new Mesh(g, pixel, (filled ? 2 : 3) * 4 * 4 * (segments(r, pixel) + 1));
+        rounded(mesh, x, y, w, h, radius, stroke, color);
+        mesh.submit(g);
+    }
+
+    /** Adds one rounded rectangle (same geometry as {@link #rounded}) to a shared batch. */
+    static void roundInto(Mesh mesh, float x, float y, float w, float h, float radius, int color) {
+        if (w <= 0 || h <= 0 || (color >>> 24) == 0) return;
+        rounded(mesh, x, y, w, h, radius, 0, color);
+    }
+
+    private static void rounded(Mesh mesh, float x, float y, float w, float h,
+                                float radius, float stroke, int color) {
         float r = Math.clamp(radius, 0, Math.min(w, h) / 2);
         int segments = segments(r, mesh.pixel);
         float aa = mesh.pixel / 2;
@@ -75,16 +100,16 @@ final class SmoothGeometry {
             mesh.band(inner, covered, outer, covered);
             mesh.band(rectangle(x, y, w, h, r, stroke + aa, segments), color & 0xFFFFFF, inner, covered);
         }
-        mesh.submit(g);
     }
 
     static void shadow(GuiGraphics g, float x, float y, float w, float h, float radius, int color) {
         if (w <= 0 || h <= 0 || (color >>> 24) == 0) return;
-        Mesh mesh = new Mesh(g);
+        float pixel = pixel(g);
         float blur = Math.max(6, radius * 1.5f);
         float r = Math.clamp(radius, 0, Math.min(w, h) / 2);
+        Mesh mesh = new Mesh(g, pixel, 13 * 4 * 4 * (segments(r + blur, pixel) + 1));
         float innerInset = Math.min(blur * .45f, Math.min(w, h) * .4f);
-        int segments = segments(r + blur, mesh.pixel);
+        int segments = segments(r + blur, pixel);
         float[] previous = rectangle(x, y, w, h, r, innerInset, segments);
         mesh.fill(previous, x + w / 2, y + h / 2, color);
         int previousColor = color;
@@ -103,14 +128,15 @@ final class SmoothGeometry {
 
     static void line(GuiGraphics g, float x1, float y1, float x2, float y2, float width, int color) {
         if (width <= 0 || (color >>> 24) == 0) return;
-        Mesh mesh = new Mesh(g);
+        float pixel = pixel(g);
+        Mesh mesh = new Mesh(g, pixel, 2 * 4 * 2 * (segments(width / 2 + pixel / 2, pixel) * 2 + 1));
         float radius = width / 2;
-        float aa = mesh.pixel / 2;
+        float aa = pixel / 2;
         float angle = (float) Math.atan2(y2 - y1, x2 - x1);
-        int segments = segments(radius + aa, mesh.pixel) * 2;
+        int segments = segments(radius + aa, pixel) * 2;
         float[] inner = capsule(x1, y1, x2, y2, Math.max(0, radius - aa), angle, segments);
         float[] outer = capsule(x1, y1, x2, y2, radius + aa, angle, segments);
-        int covered = opacity(color, Math.min(1, width / mesh.pixel));
+        int covered = opacity(color, Math.min(1, width / pixel));
         mesh.fill(inner, (x1 + x2) / 2, (y1 + y2) / 2, covered);
         mesh.band(inner, covered, outer, color & 0xFFFFFF);
         mesh.submit(g);
@@ -118,16 +144,25 @@ final class SmoothGeometry {
 
     static void closedStroke(GuiGraphics g, float[] path, float width, int color) {
         if (path.length < 6 || width <= 0 || (color >>> 24) == 0) return;
-        Mesh mesh = new Mesh(g);
+        float pixel = pixel(g);
+        Mesh mesh = new Mesh(g, pixel, 3 * 4 * (path.length / 2));
         float half = width / 2;
-        float aa = Math.min(mesh.pixel / 2, half);
-        int covered = opacity(color, Math.min(1, width / mesh.pixel));
+        float aa = Math.min(pixel / 2, half);
+        int covered = opacity(color, Math.min(1, width / pixel));
         float[] outer = offset(path, half - aa);
         float[] inner = offset(path, -half + aa);
-        mesh.band(outer, covered, offset(path, half + mesh.pixel / 2), color & 0xFFFFFF);
+        mesh.band(outer, covered, offset(path, half + pixel / 2), color & 0xFFFFFF);
         mesh.band(inner, covered, outer, covered);
-        mesh.band(offset(path, -half - mesh.pixel / 2), color & 0xFFFFFF, inner, covered);
+        mesh.band(offset(path, -half - pixel / 2), color & 0xFFFFFF, inner, covered);
         mesh.submit(g);
+    }
+
+    private static float pixel(GuiGraphics g) {
+        Matrix3x2fc pose = g.pose();
+        double scaleX = Math.hypot(pose.m00(), pose.m01());
+        double scaleY = Math.hypot(pose.m10(), pose.m11());
+        double physicalScale = Math.min(scaleX, scaleY) * Minecraft.getInstance().getWindow().getGuiScale();
+        return (float) (1.0 / Math.max(.01, physicalScale));
     }
 
     private static int opacity(int color, float coverage) {
@@ -189,30 +224,33 @@ final class SmoothGeometry {
         return result;
     }
 
-    private static final class Mesh implements GuiElementRenderState {
+    static final class Mesh implements GuiElementRenderState {
         private final Matrix3x2fc pose;
         private final ScreenRectangle scissor;
         private final float pixel;
-        private float[] positions = new float[1024];
-        private int[] colors = new int[512];
+        private float[] positions;
+        private int[] colors;
         private int size;
         private float minX = Float.POSITIVE_INFINITY, minY = Float.POSITIVE_INFINITY;
         private float maxX = Float.NEGATIVE_INFINITY, maxY = Float.NEGATIVE_INFINITY;
         private ScreenRectangle bounds;
 
-        private Mesh(GuiGraphics g) {
+        private Mesh(GuiGraphics g, float pixel, int capacity) {
             pose = new Matrix3x2f(g.pose());
             scissor = g.scissorStack.peek();
-            double scaleX = Math.hypot(pose.m00(), pose.m01());
-            double scaleY = Math.hypot(pose.m10(), pose.m11());
-            double physicalScale = Math.min(scaleX, scaleY) * Minecraft.getInstance().getWindow().getGuiScale();
-            pixel = (float) (1.0 / Math.max(.01, physicalScale));
+            this.pixel = pixel;
+            // Most UI shapes finish inside this; larger ones grow once instead of
+            // every primitive reserving a full-screen-sized scratch buffer.
+            int initial = Math.clamp(capacity, 64, 1 << 16);
+            positions = new float[initial * 2];
+            colors = new int[initial];
         }
 
         private void vertex(float x, float y, int color) {
             if (size == colors.length) {
-                colors = Arrays.copyOf(colors, colors.length * 2);
-                positions = Arrays.copyOf(positions, positions.length * 2);
+                int grown = Math.min(colors.length * 2, 1 << 20);
+                colors = Arrays.copyOf(colors, grown);
+                positions = Arrays.copyOf(positions, grown * 2);
             }
             positions[size * 2] = x;
             positions[size * 2 + 1] = y;
@@ -243,6 +281,7 @@ final class SmoothGeometry {
         }
 
         private void submit(GuiGraphics g) {
+            if (size == 0) return;
             int x = (int) Math.floor(minX), y = (int) Math.floor(minY);
             bounds = new ScreenRectangle(x, y, (int) Math.ceil(maxX) - x, (int) Math.ceil(maxY) - y)
                     .transformMaxBounds(pose);

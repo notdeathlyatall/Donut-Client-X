@@ -79,8 +79,8 @@ public final class ProgressBarHud {
         String value = Integer.toString(Math.clamp(config.progressBar.basesFound,
                 0, ProgressBarSettings.MAX_BASES_FOUND));
         float labelScale = .85f, valueScale = 1.05f, gap = 8;
-        int labelWidth = font.width(UiPaint.label(label).copy().withStyle(style -> style.withBold(true)));
-        int valueWidth = font.width(UiPaint.label(value).copy().withStyle(style -> style.withBold(true)));
+        int labelWidth = UiPaint.strongWidth(font, label);
+        int valueWidth = UiPaint.strongWidth(font, value);
         float width = labelWidth * labelScale + gap + valueWidth * valueScale;
         float x = COUNTER_X + (COUNTER_WIDTH - width) / 2f;
         float centerY = COUNTER_Y + COUNTER_HEIGHT / 2f;

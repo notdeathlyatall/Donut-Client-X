@@ -11,6 +11,10 @@ final class UiPaint {
     private static final FontDescription UI_FONT = new FontDescription.Resource(
             Identifier.fromNamespaceAndPath("donut", "ui"));
     private static final float SMALL_TEXT_SCALE = .85f;
+    private static final TextCache<Integer> WIDTHS = new TextCache<>();
+    private static final TextCache<Integer> BOLD_WIDTHS = new TextCache<>();
+    private static final TextCache<Component> LABELS = new TextCache<>();
+    private static final TextCache<Component> BOLD_LABELS = new TextCache<>();
     private static double opacity = 1;
 
     private UiPaint() { }
@@ -31,6 +35,14 @@ final class UiPaint {
     }
 
     static Component label(String value) {
+        return LABELS.get(value, UI_FONT, UiPaint::literal);
+    }
+
+    private static Component boldLabel(String value) {
+        return BOLD_LABELS.get(value, UI_FONT, key -> literal(key).copy().withStyle(style -> style.withBold(true)));
+    }
+
+    private static Component literal(String value) {
         return Component.literal(value).withStyle(style -> style.withFont(UI_FONT));
     }
 
@@ -44,7 +56,7 @@ final class UiPaint {
     static void strong(GuiGraphics g, Font font, String text, int x, int y, int color) {
         color = withOpacity(color);
         if ((color >>> 24) < 4) return;
-        g.drawString(font, label(text).copy().withStyle(style -> style.withBold(true)), x, y, color, false);
+        g.drawString(font, boldLabel(text), x, y, color, false);
     }
 
     static void smallText(GuiGraphics g, Font font, String text, float x, float y, int color) {
@@ -63,7 +75,11 @@ final class UiPaint {
     }
 
     static int width(Font font, String text) {
-        return font.width(label(text));
+        return WIDTHS.get(text, font, key -> font.width(label(key)));
+    }
+
+    static int strongWidth(Font font, String text) {
+        return BOLD_WIDTHS.get(text, font, key -> font.width(boldLabel(key)));
     }
 
     static void right(GuiGraphics g, Font font, String text, int right, int y, int color) {

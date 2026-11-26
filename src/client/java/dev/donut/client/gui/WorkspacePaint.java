@@ -3,7 +3,9 @@
 // See docs/spectre-visual-port.md and resources/licenses/spectre-GPL-3.0.txt.
 package dev.donut.client.gui;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.network.chat.Component;
@@ -17,6 +19,17 @@ final class WorkspacePaint {
     private static final FontDescription SEMIBOLD = resource("workspace_semibold");
     private static final FontDescription SMALL = resource("workspace_small");
     private static final FontDescription TITLE = resource("workspace_title");
+    private static final TextCache<Integer> BODY_WIDTHS = new TextCache<>();
+    private static final TextCache<Integer> SEMIBOLD_WIDTHS = new TextCache<>();
+    private static final TextCache<Integer> SMALL_WIDTHS = new TextCache<>();
+    private static final TextCache<Integer> TITLE_WIDTHS = new TextCache<>();
+    private static final TextCache<Component> BODY_LABELS = new TextCache<>();
+    private static final TextCache<Component> SEMIBOLD_LABELS = new TextCache<>();
+    private static final TextCache<Component> SMALL_LABELS = new TextCache<>();
+    private static final TextCache<Component> TITLE_LABELS = new TextCache<>();
+    private static final int MAX_SPLITS = 512;
+    private static final Map<String, Map<Integer, List<FormattedCharSequence>>> SPLITS = new HashMap<>();
+    private static Font splitFont;
     private static float fontScale = 1;
 
     private WorkspacePaint() { }
@@ -72,7 +85,7 @@ final class WorkspacePaint {
     static int wrapped(GuiGraphics g, Font font, String value, int x, int y, int maxWidth, int color) {
         if (value.isEmpty() || maxWidth <= 0) return 0;
         int unscaledWidth = Math.max(1, (int) Math.floor(maxWidth / fontScale));
-        List<FormattedCharSequence> lines = font.split(label(value, BODY), unscaledWidth);
+        List<FormattedCharSequence> lines = split(font, value, unscaledWidth);
         int faded = UiPaint.withOpacity(color);
         if ((faded >>> 24) >= 4) {
             g.pose().pushMatrix();
@@ -90,11 +103,29 @@ final class WorkspacePaint {
         return (int) Math.ceil(lines.size() * 16 * fontScale);
     }
 
+    /** Layout is a pure function of text and width, so it survives between frames. */
+    private static List<FormattedCharSequence> split(Font font, String value, int unscaledWidth) {
+        if (splitFont != font) {
+            splitFont = font;
+            SPLITS.clear();
+        }
+        if (SPLITS.size() >= MAX_SPLITS && !SPLITS.containsKey(value)) SPLITS.clear();
+        return SPLITS.computeIfAbsent(value, key -> new HashMap<>(2))
+                .computeIfAbsent(unscaledWidth, width -> font.split(label(value, BODY), width));
+    }
+
     private static void draw(GuiGraphics g, Font font, String value, float x, float y,
                              int color, FontDescription face, int size) {
         int faded = UiPaint.withOpacity(color);
         // Minecraft interprets nearly transparent text as an unspecified opaque color.
         if (value.isEmpty() || (faded >>> 24) < 4) return;
+        float baseline = y + baselineOffset(size);
+        // Translation of whole pixels is exactly what the scaled matrix would do,
+        // so the common unstretched case can skip the matrix stack entirely.
+        if (fontScale == 1 && x == Math.round(x) && baseline == Math.round(baseline)) {
+            g.drawString(font, label(value, face), (int) x, (int) baseline, faded, false);
+            return;
+        }
         g.pose().pushMatrix();
         try {
             g.pose().translate(x, y);
@@ -106,8 +137,22 @@ final class WorkspacePaint {
         }
     }
 
+    /** The four faces are local constants, so identity selects the cache bucket. */
+    private static int faceSlot(FontDescription face) {
+        if (face == SEMIBOLD) return 1;
+        if (face == SMALL) return 2;
+        if (face == TITLE) return 3;
+        return 0;
+    }
+
     private static int scaledWidth(Font font, String value, FontDescription face) {
-        return (int) Math.ceil(font.width(label(value, face)) * fontScale);
+        TextCache<Integer> widths = switch (faceSlot(face)) {
+            case 1 -> SEMIBOLD_WIDTHS;
+            case 2 -> SMALL_WIDTHS;
+            case 3 -> TITLE_WIDTHS;
+            default -> BODY_WIDTHS;
+        };
+        return (int) Math.ceil(widths.get(value, font, key -> font.width(label(key, face))) * fontScale);
     }
 
     private static float baselineOffset(int size) {
@@ -117,7 +162,13 @@ final class WorkspacePaint {
     }
 
     private static Component label(String value, FontDescription face) {
-        return Component.literal(value).withStyle(style -> style.withFont(face));
+        TextCache<Component> labels = switch (faceSlot(face)) {
+            case 1 -> SEMIBOLD_LABELS;
+            case 2 -> SMALL_LABELS;
+            case 3 -> TITLE_LABELS;
+            default -> BODY_LABELS;
+        };
+        return labels.get(value, face, key -> Component.literal(key).withStyle(style -> style.withFont(face)));
     }
 
     private static FontDescription resource(String name) {

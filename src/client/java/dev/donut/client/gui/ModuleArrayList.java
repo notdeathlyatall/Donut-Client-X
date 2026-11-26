@@ -19,6 +19,8 @@ public final class ModuleArrayList {
             "Sound Detector", "BlockESP", "Staff Detector", "Crystal Aura", "Auto Totem", "Anchor Macro",
             "Triggerbot", "Aim Assist", "Player ESP", "Time Changer"};
     private static final float[] animation = new float[NAMES.length];
+    private static final List<Row> orderedRows = new ArrayList<>();
+    private static final List<Step> stepList = new ArrayList<>();
     private static long lastFrame;
     private static List<Row> rows = List.of();
     private ModuleArrayList() { }
@@ -49,7 +51,8 @@ public final class ModuleArrayList {
         g.pose().pushMatrix();
         try {
             g.pose().scale(1 / guiScale, 1 / guiScale);
-            List<Row> ordered = new ArrayList<>();
+            List<Row> ordered = orderedRows;
+            ordered.clear();
             for (int i = 0; i < NAMES.length; i++) {
                 float target = enabled[i] ? 1 : 0;
                 animation[i] += (target - animation[i]) * k;
@@ -60,7 +63,8 @@ public final class ModuleArrayList {
             rows = List.copyOf(ordered);
             float right = client.getWindow().getWidth() - Math.round(10 * s), y = Math.round(10 * s);
             float fullHeight = 18 * s, radius = 6 * s;
-            List<Step> steps = new ArrayList<>();
+            List<Step> steps = stepList;
+            steps.clear();
             for (Row row : ordered) {
                 float open = row.animation * row.animation * (3 - 2 * row.animation);
                 float w = Math.round(12 * s + row.nameWidth);
@@ -75,11 +79,17 @@ public final class ModuleArrayList {
             for (Step step : steps) {
                 float x = Math.round(step.right - 6 * s - step.row.nameWidth);
                 float textY = Math.round(step.top + Math.floor((fullHeight - 17 * s) / 2) - (fullHeight - step.height()) / 2);
-                g.enableScissor((int) Math.floor(step.left), (int) step.top, (int) Math.ceil(step.right), (int) step.bottom);
+                // Only a row that is still sliding in needs clipping; skipping the scissor
+                // for settled rows removes up to twenty GPU state changes per frame.
+                boolean clipping = step.row.animation < 1;
+                if (clipping) {
+                    g.enableScissor((int) Math.floor(step.left), (int) step.top,
+                            (int) Math.ceil(step.right), (int) step.bottom);
+                }
                 float alpha = step.row.animation * step.row.animation;
                 WorkspacePaint.strong(g, font, step.row.name, (int) x + 1, (int) textY + 1, scaleAlpha(0x8C000000, alpha));
                 WorkspacePaint.strong(g, font, step.row.name, (int) x, (int) textY, scaleAlpha(0xFFFFFFFF, alpha));
-                g.disableScissor();
+                if (clipping) g.disableScissor();
             }
         } finally {
             g.pose().popMatrix();
@@ -131,7 +141,7 @@ public final class ModuleArrayList {
             path[2 + i * 2] = cx + (float) Math.cos(a) * r;
             path[3 + i * 2] = cy + (float) Math.sin(a) * r;
         }
-        SpectreMascotCanvas canvas = new SpectreMascotCanvas(g, 0, 0, 1, 1);
+        SpectreMascotCanvas canvas = new SpectreMascotCanvas(g, 0, 0, 1, 1, 64);
         canvas.polygon(path, color);
         canvas.submit(g);
     }
