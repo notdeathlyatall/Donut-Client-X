@@ -38,7 +38,8 @@ public final class StaffDetectorGuiGameTest implements FabricClientGameTest {
             GuiTestInput.click(context, "m14.vanishAlerts");
             require(store.load().staffDetector.vanishAlerts, "Vanish/tab alerts could not be restored");
             GuiTestInput.click(context, "m14.completionChecks");
-            require(store.load().staffDetector.completionChecks, "Completion preference did not persist");
+            require(config.staffDetector.completionChecks, "Completion check toggle did not turn on");
+            require(!store.load().staffDetector.completionChecks, "Session-only completion check was persisted");
             GuiTestInput.click(context, "m14.completionChecks");
             GuiTestInput.clickOpeningScreen(context, "m14.roster"); context.waitForScreen(StaffRosterScreen.class);
             edit(context, "invalid name!"); click(context, "Add staff");

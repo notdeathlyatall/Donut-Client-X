@@ -35,7 +35,9 @@ class StaffDetectorSettingsTest {
         assertTrue(value.add("second.example", UUID));
         var store = new ConfigStore(directory.resolve("settings.json")); store.save(config);
         var loaded = store.load().staffDetector;
-        assertTrue(loaded.enabled && loaded.favorite && loaded.completionChecks && loaded.rosterAlerts);
+        assertTrue(loaded.enabled && loaded.favorite && loaded.rosterAlerts);
+        // Completion checks are session-only consent and must never be restored from a saved config.
+        assertFalse(loaded.completionChecks);
         assertFalse(loaded.showHud || loaded.chatAlerts || loaded.spectatorAlerts || loaded.invisibilityAlerts);
         assertFalse(loaded.vanishAlerts);
         assertEquals("KnownStaff", loaded.roster("EXAMPLE.ORG:25565").getFirst().name);
@@ -63,6 +65,15 @@ class StaffDetectorSettingsTest {
         assertEquals(6, value.completionIntervalSeconds); assertEquals(10, value.evidenceSeconds);
         assertEquals(300, value.alertCooldownSeconds); assertEquals(8, value.maxHudRows);
         value.rosters = null; value.sanitize(); assertTrue(value.rosters.isEmpty());
+    }
+    @Test void completionProbeConsentIsNeverWrittenToDisk() throws Exception {
+        var config = new ClientConfig();
+        config.staffDetector.completionChecks = true;
+        Path file = directory.resolve("session.json");
+        var store = new ConfigStore(file);
+        store.save(config);
+        assertFalse(Files.readString(file).contains("completionChecks"));
+        assertFalse(store.load().staffDetector.completionChecks);
     }
     @Test void boundedListsAndStrictUuidParsingRejectMalformedInput() {
         var value = new StaffDetectorSettings();

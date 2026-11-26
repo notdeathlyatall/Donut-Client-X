@@ -13,7 +13,14 @@ public final class StaffDetectorSettings {
     public boolean enabled, favorite;
     public boolean showHud = true, chatAlerts = true, spectatorAlerts = true, invisibilityAlerts = true;
     public boolean vanishAlerts = true;
-    public boolean completionChecks, rosterAlerts;
+    /**
+     * Consent for the only outbound request this client can initiate on its own: a {@code /msg }
+     * tab-completion probe sent to the server the player is already connected to. It is
+     * deliberately {@code transient} so the probe can never resume sending on a later launch
+     * without the user enabling it again in the current session.
+     */
+    public transient boolean completionChecks;
+    public boolean rosterAlerts;
     public int nearbyRange = 64, completionIntervalSeconds = 10, requiredSamples = 3;
     public int evidenceSeconds = 30, alertCooldownSeconds = 30, maxHudRows = 4;
     public Map<String, List<Member>> rosters = new LinkedHashMap<>();
