@@ -137,9 +137,17 @@ public final class ModuleKeybinds {
             mapping.setDown(false);
             while (mapping.consumeClick()) { }
         }
-        KeyMapping open = KeyMapping.get("key.donut.open_gui");
-        if (open != null) rememberHeld(client, open);
+        suppressOpenKey(client, OpenGuiKeybinds.primary());
+        suppressOpenKey(client, OpenGuiKeybinds.secondary());
         discardNextTick = true;
+    }
+
+    /** Drain every open binding so closing the menu with one cannot reopen it on the next tick. */
+    private static void suppressOpenKey(Minecraft client, KeyMapping mapping) {
+        if (mapping == null) return;
+        if (!mapping.isUnbound()) rememberHeld(client, mapping);
+        mapping.setDown(false);
+        while (mapping.consumeClick()) { }
     }
 
     private static void rememberHeld(Minecraft client, KeyMapping mapping) {

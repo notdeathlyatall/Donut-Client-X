@@ -24,6 +24,7 @@ import dev.donut.client.gui.DonutScreen;
 import dev.donut.client.gui.GlassPanel;
 import dev.donut.client.gui.ModuleArrayList;
 import dev.donut.client.input.ModuleKeybinds;
+import dev.donut.client.input.OpenGuiKeybinds;
 import dev.donut.client.render.HighlightRenderer;
 import dev.donut.client.render.TimeChanger;
 import dev.donut.client.autobuild.AutoBuilderController;
@@ -114,6 +115,7 @@ public final class DonutClient implements ClientModInitializer {
 
         KeyMapping.Category category = KeyMapping.Category.register(Identifier.fromNamespaceAndPath(MOD_ID, "client"));
         KeyMapping open = bind("open_gui", GLFW.GLFW_KEY_RIGHT_SHIFT, category);
+        KeyMapping openAlt = bind("open_gui_alt", InputConstants.UNKNOWN.getValue(), category);
         KeyMapping camera = bind("toggle_freecam", GLFW.GLFW_KEY_F6, category);
         KeyMapping builder = bind("open_autobuilder", InputConstants.UNKNOWN.getValue(), category);
         KeyMapping chunks = bind("toggle_chunk_finder", InputConstants.UNKNOWN.getValue(), category);
@@ -140,13 +142,16 @@ public final class DonutClient implements ClientModInitializer {
         ModuleKeybinds.initialize(camera, builder, chunks, bright, flight, progress, names, hotbar,
                 amethyst, light, sounds, blocks, staff, crystalAuraToggle, autoTotemToggle,
                 anchorMacroToggle, triggerbotToggle, aimAssistToggle, playerEspToggle, timeChangerToggle);
+        OpenGuiKeybinds.initialize(open, openAlt);
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
             ProgressTimers.tick(config);
             boolean inputBlocked = ModuleKeybinds.inputBlocked(client);
-            while (open.consumeClick()) {
-                if (!inputBlocked && client.screen == null) client.setScreen(new DonutScreen(config, store, profiles));
-            }
+            boolean openRequested = false;
+            while (open.consumeClick()) openRequested = true;
+            while (openAlt.consumeClick()) openRequested = true;
+            if (openRequested && !inputBlocked && client.screen == null)
+                client.setScreen(new DonutScreen(config, store, profiles));
             if (ModuleKeybinds.consumePress(client, 2)) {
                 if (!inputBlocked && client.screen == null && client.player != null) freecam.setEnabled(!freecam.isActive());
             }

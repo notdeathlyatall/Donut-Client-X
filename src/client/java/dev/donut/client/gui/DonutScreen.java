@@ -16,6 +16,7 @@ import dev.donut.client.config.ProgressBarSettings;
 import dev.donut.client.config.TimeChangerSettings;
 import dev.donut.client.config.TriggerbotSettings;
 import dev.donut.client.input.ModuleKeybinds;
+import dev.donut.client.input.OpenGuiKeybinds;
 import dev.donut.client.autobuild.AutoBuilderController;
 import dev.donut.client.fly.FlyController;
 import dev.donut.client.progress.CountdownDuration;
@@ -198,11 +199,11 @@ public final class DonutScreen extends Screen {
         columns = bodyW >= 500 ? 2 : 1;
         dragging = null;
         hits.clear();
-        KeyMapping open = KeyMapping.get("key.donut.open_gui");
-        if (lastFrame == 0 && open != null) {
-            InputConstants.Key key = InputConstants.getKey(open.saveString());
-            if (key.getType() == InputConstants.Type.KEYSYM
-                    && InputConstants.isKeyDown(minecraft.getWindow(), key.getValue())) openingKey = key;
+        if (lastFrame == 0) {
+            // Whichever open binding (primary or alt) launched the screen, its hold must
+            // neither navigate the GUI nor close it again.
+            InputConstants.Key held = OpenGuiKeybinds.held(minecraft.getWindow());
+            if (held != null) openingKey = held;
         }
     }
 
@@ -2093,8 +2094,7 @@ public final class DonutScreen extends Screen {
                 return true;
             }
         }
-        KeyMapping open = KeyMapping.get("key.donut.open_gui");
-        if (open != null && !open.isUnbound() && pressed.equals(InputConstants.getKey(open.saveString()))) {
+        if (OpenGuiKeybinds.pressed(pressed) != null) {
             onClose();
             return true;
         }

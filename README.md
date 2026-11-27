@@ -7,6 +7,7 @@ Client-side Fabric mod for Minecraft Java **1.21.11**.
 - Install Fabric Loader and Fabric API 0.141.4 or newer for Minecraft 1.21.11.
 - Put `donut-client-4.0.jar` in your Minecraft `mods` folder. [Download 4.0](https://github.com/Raindots/donut-client/releases/tag/v4.0)
 - Press **Right Shift** to open the menu. Select a module to edit its settings and keybind.
+- If Right Shift is unavailable, bind **Open Donut GUI (Alt)** in **Options → Controls → Key Binds** under **Donut Client**. Both keys open the menu.
 
 ## Features
 

@@ -1,6 +1,7 @@
 {
   "key.category.donut.client": "Donut Client",
   "key.donut.open_gui": "Open Donut GUI",
+  "key.donut.open_gui_alt": "Open Donut GUI (Alt)",
   "key.donut.toggle_freecam": "Toggle Freecam",
   "key.donut.open_autobuilder": "Open AutoBuilder",
   "key.donut.toggle_chunk_finder": "Toggle Base Finder",
