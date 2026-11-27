@@ -20,6 +20,7 @@ import dev.donut.client.freecam.FreecamController;
 import dev.donut.client.fly.FlyController;
 import dev.donut.client.namehider.NameHiderController;
 import dev.donut.client.hotbar.HotbarBlur;
+import dev.donut.client.hudbars.BarHider;
 import dev.donut.client.gui.DonutScreen;
 import dev.donut.client.gui.GlassPanel;
 import dev.donut.client.gui.ModuleArrayList;
@@ -75,6 +76,7 @@ public final class DonutClient implements ClientModInitializer {
         var profiles = new ConfigProfileStore(configPaths.profiles());
         config = store.load();
         new HotbarBlur(config);
+        new BarHider(config);
         new NameHiderController(config);
         chunkScanner = new ChunkFinderScanner(config);
         amethystScanner = new AmethystScanner(config);
@@ -124,6 +126,7 @@ public final class DonutClient implements ClientModInitializer {
         KeyMapping progress = bind("toggle_progress_bar", InputConstants.UNKNOWN.getValue(), category);
         KeyMapping names = bind("toggle_name_hider", InputConstants.UNKNOWN.getValue(), category);
         KeyMapping hotbar = bind("toggle_hotbar", InputConstants.UNKNOWN.getValue(), category);
+        KeyMapping barHider = bind("toggle_bar_hider", InputConstants.UNKNOWN.getValue(), category);
         KeyMapping amethyst = bind("toggle_amethyst", InputConstants.UNKNOWN.getValue(), category);
         KeyMapping light = bind("toggle_light_debug", InputConstants.UNKNOWN.getValue(), category);
         KeyMapping sounds = bind("toggle_sound_detector", InputConstants.UNKNOWN.getValue(), category);
@@ -141,7 +144,7 @@ public final class DonutClient implements ClientModInitializer {
         KeyMapping soundHistory = bind("sound_history", InputConstants.UNKNOWN.getValue(), category);
         ModuleKeybinds.initialize(camera, builder, chunks, bright, flight, progress, names, hotbar,
                 amethyst, light, sounds, blocks, staff, crystalAuraToggle, autoTotemToggle,
-                anchorMacroToggle, triggerbotToggle, aimAssistToggle, playerEspToggle, timeChangerToggle);
+                anchorMacroToggle, triggerbotToggle, aimAssistToggle, playerEspToggle, timeChangerToggle, barHider);
         OpenGuiKeybinds.initialize(open, openAlt);
 
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
@@ -189,6 +192,12 @@ public final class DonutClient implements ClientModInitializer {
             if (ModuleKeybinds.consumePress(client, 9)) {
                 if (!inputBlocked && client.screen == null && client.player != null) {
                     config.hotbar.enabled = !config.hotbar.enabled;
+                    save();
+                }
+            }
+            if (ModuleKeybinds.consumePress(client, ModuleKeybinds.BAR_HIDER)) {
+                if (!inputBlocked && client.screen == null && client.player != null) {
+                    config.barHider.enabled = !config.barHider.enabled;
                     save();
                 }
             }

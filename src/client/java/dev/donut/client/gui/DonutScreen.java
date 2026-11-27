@@ -395,7 +395,7 @@ public final class DonutScreen extends Screen {
     private static int moduleCategoryTab(int index) {
         return switch (index) {
             case 3, 6 -> 3;
-            case 7, 8, 9 -> 4;
+            case 7, 8, 9, ModuleKeybinds.BAR_HIDER -> 4;
             case ModuleKeybinds.CRYSTAL_AURA, ModuleKeybinds.AUTO_TOTEM, ModuleKeybinds.ANCHOR_MACRO,
                     ModuleKeybinds.TRIGGERBOT, ModuleKeybinds.AIM_ASSIST -> COMBAT_TAB;
             default -> 0;
@@ -564,6 +564,7 @@ public final class DonutScreen extends Screen {
             case 7 -> "progress bar progressbar streaming stream overlay hud hexagon milestone overworld grass nether netherrack end portal";
             case 8 -> "name hider namehider hide username account privacy streamer streaming sidebar scoreboard";
             case 9 -> "hotbar hot bar blur items inventory privacy streamer streaming hud";
+            case ModuleKeybinds.BAR_HIDER -> "bar hider barhider health hearts hunger food xp experience level hud black hide privacy streamer";
             case 11 -> "light debug detector artificial underground denoise lighting";
             case 10 -> "amethyst scanner bypass geode anti-xray palette light anbs crystals";
             case 12 -> "sound detector sounddetector audio player activity alarm warning chest piston machine machinery";
@@ -595,6 +596,7 @@ public final class DonutScreen extends Screen {
         else if (index == 11) drawLightDebugSettings(g);
         else if (index == 10) drawAmethystSettings(g);
         else if (index == 9) drawHotbarSettings(g, 0);
+        else if (index == ModuleKeybinds.BAR_HIDER) drawBarHiderSettings(g);
         else if (index == 8) drawNameHiderSettings(g, 0);
         else if (index == 7) drawProgressBarSettings(g, 0);
         else if (index == 6) drawFlySettings(g, 0);
@@ -744,6 +746,7 @@ public final class DonutScreen extends Screen {
             case ModuleKeybinds.AIM_ASSIST -> "Gently turn your view toward nearby players";
             case ModuleKeybinds.PLAYER_ESP -> "Draw boxes around nearby players";
             case ModuleKeybinds.TIME_CHANGER -> "Set the time of day you see";
+            case ModuleKeybinds.BAR_HIDER -> "Black out your health, hunger and experience bars";
             default -> "Move through your world with vanilla flight";
         };
     }
@@ -770,6 +773,10 @@ public final class DonutScreen extends Screen {
             line(g, x + 8, y + 15, x + 8, y + 17, tint);
             line(g, x, y + 8, x + 2, y + 8, tint);
             line(g, x + 15, y + 8, x + 17, y + 8, tint);
+        } else if (index == ModuleKeybinds.BAR_HIDER) {
+            round(g, x, y + 2, 17, 4, 1, tint);
+            round(g, x, y + 8, 17, 4, 1, tint);
+            round(g, x, y + 14, 17, 4, 1, tint);
         } else if (index == 9) {
             outline(g, x - 1, y + 5, 19, 10, 2, tint);
             for (int slot = 0; slot < 3; slot++) {
@@ -804,6 +811,7 @@ public final class DonutScreen extends Screen {
 
     private boolean enabled(int index) {
         if (index == ModuleKeybinds.TIME_CHANGER) return config.timeChanger.enabled;
+        if (index == ModuleKeybinds.BAR_HIDER) return config.barHider.enabled;
         if (index == ModuleKeybinds.PLAYER_ESP) return config.playerEsp.enabled;
         if (index == ModuleKeybinds.AIM_ASSIST) return config.aimAssist.enabled;
         if (index == ModuleKeybinds.TRIGGERBOT) return config.triggerbot.enabled;
@@ -815,6 +823,7 @@ public final class DonutScreen extends Screen {
 
     private boolean favorite(int index) {
         if (index == ModuleKeybinds.TIME_CHANGER) return config.timeChanger.favorite;
+        if (index == ModuleKeybinds.BAR_HIDER) return config.barHider.favorite;
         if (index == ModuleKeybinds.PLAYER_ESP) return config.playerEsp.favorite;
         if (index == ModuleKeybinds.AIM_ASSIST) return config.aimAssist.favorite;
         if (index == ModuleKeybinds.TRIGGERBOT) return config.triggerbot.favorite;
@@ -825,6 +834,7 @@ public final class DonutScreen extends Screen {
     }
     private void toggleFavorite(int index) {
         if (index == ModuleKeybinds.TIME_CHANGER) config.timeChanger.favorite = !config.timeChanger.favorite;
+        else if (index == ModuleKeybinds.BAR_HIDER) config.barHider.favorite = !config.barHider.favorite;
         else if (index == ModuleKeybinds.PLAYER_ESP) config.playerEsp.favorite = !config.playerEsp.favorite;
         else if (index == ModuleKeybinds.AIM_ASSIST) config.aimAssist.favorite = !config.aimAssist.favorite;
         else if (index == ModuleKeybinds.TRIGGERBOT) config.triggerbot.favorite = !config.triggerbot.favorite;
@@ -849,6 +859,8 @@ public final class DonutScreen extends Screen {
     private void toggleEnabled(int index) {
         if (index == ModuleKeybinds.TIME_CHANGER) {
             change(() -> config.timeChanger.enabled = !config.timeChanger.enabled);
+        } else if (index == ModuleKeybinds.BAR_HIDER) {
+            change(() -> config.barHider.enabled = !config.barHider.enabled);
         } else if (index == ModuleKeybinds.PLAYER_ESP) {
             change(() -> config.playerEsp.enabled = !config.playerEsp.enabled);
         } else if (index == ModuleKeybinds.AIM_ASSIST) {
@@ -894,6 +906,7 @@ public final class DonutScreen extends Screen {
     }
     private String name(int index) {
         if (index == ModuleKeybinds.TIME_CHANGER) return "Time Changer";
+        if (index == ModuleKeybinds.BAR_HIDER) return "Bar Hider";
         if (index == ModuleKeybinds.PLAYER_ESP) return "Player ESP";
         if (index == ModuleKeybinds.AIM_ASSIST) return "Aim Assist";
         if (index == ModuleKeybinds.TRIGGERBOT) return "Triggerbot";
@@ -1106,6 +1119,12 @@ public final class DonutScreen extends Screen {
                 value -> config.hotbar.blurPercent = (int) Math.round(value), 0, dev.donut.client.config.HotbarSettings.MAX_BLUR_PERCENT, 1, "%");
         help(g, "Choose 0% for a clear hotbar or 140% for the strongest blur.");
         help(g, "Blurs item names, hotbar items, counts and the offhand slot.");
+    }
+
+    private void drawBarHiderSettings(GuiGraphics g) {
+        section(g, "HUD blackout", 0);
+        help(g, "Paints your health, hunger and experience bars black while the module is enabled.");
+        help(g, "Local display only. Your real health, hunger and level are unchanged.");
     }
 
     private void drawNameHiderSettings(GuiGraphics g, int ignored) {

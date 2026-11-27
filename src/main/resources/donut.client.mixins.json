@@ -11,6 +11,8 @@
     "GameRendererMixin",
     "GuiRendererMixin",
     "HotbarMixin",
+    "HudBarHiderMixin",
+    "ExperienceBarHiderMixin",
     "HeldItemPrivacyMixin",
     "AvatarItemPrivacyMixin",
     "ScreenEffectRendererMixin",

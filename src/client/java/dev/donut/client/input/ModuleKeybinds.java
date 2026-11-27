@@ -21,7 +21,8 @@ public final class ModuleKeybinds {
     public static final int AIM_ASSIST = 19;
     public static final int PLAYER_ESP = 20;
     public static final int TIME_CHANGER = 21;
-    public static final int MODULE_COUNT = TIME_CHANGER - FIRST_MODULE + 1;
+    public static final int BAR_HIDER = 22;
+    public static final int MODULE_COUNT = BAR_HIDER - FIRST_MODULE + 1;
     public static final int MODULE_LIMIT = FIRST_MODULE + MODULE_COUNT;
     private static final KeyMapping[] BINDINGS = new KeyMapping[MODULE_LIMIT];
     private static final boolean[] pressed = new boolean[BINDINGS.length];
@@ -35,7 +36,8 @@ public final class ModuleKeybinds {
                                   KeyMapping nameHider, KeyMapping hotbar, KeyMapping amethyst, KeyMapping lightDebug,
                                   KeyMapping soundDetector, KeyMapping blockEsp, KeyMapping staffDetector,
                                   KeyMapping crystalAura, KeyMapping autoTotem, KeyMapping anchorMacro,
-                                  KeyMapping triggerbot, KeyMapping aimAssist, KeyMapping playerEsp, KeyMapping timeChanger) {
+                                  KeyMapping triggerbot, KeyMapping aimAssist, KeyMapping playerEsp, KeyMapping timeChanger,
+                                  KeyMapping barHider) {
         Arrays.fill(BINDINGS, null);
         BINDINGS[2] = freecam;
         BINDINGS[3] = autoBuilder;
@@ -57,6 +59,7 @@ public final class ModuleKeybinds {
         BINDINGS[AIM_ASSIST] = aimAssist;
         BINDINGS[PLAYER_ESP] = playerEsp;
         BINDINGS[TIME_CHANGER] = timeChanger;
+        BINDINGS[BAR_HIDER] = barHider;
         Arrays.fill(pressed, false);
         heldInputs.clear();
         discardNextTick = false;

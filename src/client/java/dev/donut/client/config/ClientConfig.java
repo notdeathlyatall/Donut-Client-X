@@ -22,6 +22,7 @@ public final class ClientConfig {
     public ProgressBarSettings progressBar = new ProgressBarSettings();
     public NameHiderSettings nameHider = new NameHiderSettings();
     public HotbarSettings hotbar = new HotbarSettings();
+    public BarHiderSettings barHider = new BarHiderSettings();
     public int accentColor = 0x56DCCB;
     public ClickGuiStyle clickGuiStyle = new ClickGuiStyle();
     public boolean clickGuiParticles = true;
@@ -50,6 +51,7 @@ public final class ClientConfig {
         progressBar = snapshot.progressBar;
         nameHider = snapshot.nameHider;
         hotbar = snapshot.hotbar;
+        barHider = snapshot.barHider;
         accentColor = snapshot.accentColor;
         clickGuiStyle = snapshot.clickGuiStyle;
         clickGuiParticles = snapshot.clickGuiParticles;
@@ -68,6 +70,7 @@ public final class ClientConfig {
         if (progressBar == null) progressBar = new ProgressBarSettings();
         if (nameHider == null) nameHider = new NameHiderSettings();
         if (hotbar == null) hotbar = new HotbarSettings();
+        if (barHider == null) barHider = new BarHiderSettings();
         freecam.sanitize();
         autoBuilder.sanitize();
         chunkFinder.sanitize();

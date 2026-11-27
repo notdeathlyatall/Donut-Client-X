@@ -18,7 +18,7 @@ Client-side Fabric mod for Minecraft Java **1.21.11**.
 - **Sound Detector** alerts you to nearby activity. **Staff Detector** shows signals for players on your roster. [Staff Detector guide](docs/staff-detector.md)
 - **Freecam**, **Fly**, **Fullbright**, **Player ESP**, and **Time Changer** control camera, movement, and visuals.
 - **AutoBuilder** previews and builds schematics. [AutoBuilder guide](AUTOBUILDER.md)
-- **Progress Bar** adds milestones and timers. **Name Hider** and **Hotbar** offer privacy controls for streams.
+- **Progress Bar** adds milestones and timers. **Name Hider** and **Hotbar** offer privacy controls for streams, and **Bar Hider** blacks out the health, hunger and experience bars.
 
 ## Configs
 
